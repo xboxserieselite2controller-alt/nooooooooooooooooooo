@@ -11,6 +11,26 @@ local CoreGui = game:GetService("CoreGui")
 local camera = Workspace.CurrentCamera
 local mouse = player:GetMouse()
 
+-- cleanup previous inject
+local existing = CoreGui:FindFirstChild("CustomMenu")
+if existing then existing:Destroy() end
+-- disconnect any lingering RunService connections tagged to this menu
+if _G.__CustomMenuConnections then
+	for _, c in ipairs(_G.__CustomMenuConnections) do pcall(function() c:Disconnect() end) end
+end
+_G.__CustomMenuConnections = {}
+
+-- helper: auto-register every RunService connection for cleanup
+local _RS = RunService
+local _origHB = _RS.Heartbeat
+local _origST = _RS.Stepped
+local _origRS = _RS.RenderStepped
+local function trackConn(signal, fn)
+	local c = signal:Connect(fn)
+	table.insert(_G.__CustomMenuConnections, c)
+	return c
+end
+
 -- Colors (Enigma v3 dark theme)
 local accent = Color3.fromRGB(220, 50, 50)
 local bgColor = Color3.fromRGB(10, 10, 13)
@@ -189,7 +209,7 @@ local function refreshAllESP()
 end
 
 -- update ESP every frame: visibility, health, distance
-RunService.RenderStepped:Connect(function()
+trackConn(RunService.RenderStepped, function()
 	if not espEnabled then return end
 	local localChar = player.Character
 	local localHRP = localChar and localChar:FindFirstChild("HumanoidRootPart")
@@ -1087,7 +1107,7 @@ keybindBtn.MouseButton1Click:Connect(function()
 	keybindBtn.BackgroundColor3 = accent:Lerp(BLACK, 0.6)
 end)
 
-RunService.Heartbeat:Connect(function()
+trackConn(RunService.Heartbeat, function()
 	if speedEnabled then
 		local character = player.Character
 		if character then
@@ -1130,7 +1150,7 @@ local function mouseOverMenu()
 		and mouse.Y >= pos.Y and mouse.Y <= pos.Y + size.Y
 end
 
-RunService.Heartbeat:Connect(function(dt)
+trackConn(RunService.Heartbeat, function(dt)
 	local holding = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 	if not clickEnabled or not holding or mouseOverMenu() then
 		clickTimer = 0
@@ -1199,7 +1219,7 @@ flyKeyBtn.MouseButton1Click:Connect(function()
 	flyKeyBtn.BackgroundColor3 = accent:Lerp(BLACK, 0.6)
 end)
 
-RunService.Heartbeat:Connect(function()
+trackConn(RunService.Heartbeat, function()
 	if not flyEnabled or not flyBodyVel or not flyBodyGyro then return end
 	local character = player.Character
 	if not character then return end
@@ -1448,7 +1468,7 @@ local function getClosestPlayer()
 	return closest
 end
 
-RunService.RenderStepped:Connect(function()
+trackConn(RunService.RenderStepped, function()
 	if fovCircle.Visible then
 		if fovOnMouse then
 			fovCircle.Position = UDim2.new(0, mouse.X, 0, mouse.Y)
@@ -1580,7 +1600,7 @@ camLockKeyBtn.MouseButton1Click:Connect(function()
 	camLockKeyBtn.BackgroundColor3 = accent:Lerp(BLACK, 0.6)
 end)
 
-RunService.RenderStepped:Connect(function()
+trackConn(RunService.RenderStepped, function()
 	if camLockEnabled and lockedCFrame then
 		Workspace.CurrentCamera.CFrame = lockedCFrame
 	end
