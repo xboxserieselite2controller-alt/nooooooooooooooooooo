@@ -884,25 +884,42 @@ end
 
 local function makeSlider(parent, y, labelText, minVal, maxVal, defaultVal, onChange)
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.new(1, -10, 0, 48)
+	frame.Size = UDim2.new(1, -10, 0, 46)
 	frame.Position = UDim2.new(0, 0, 0, y)
 	frame.BackgroundTransparency = 1
 	frame.Parent = parent
 	frame:SetAttribute("SearchName", labelText:lower())
 
+	local labelRow = Instance.new("Frame")
+	labelRow.Size = UDim2.new(1, 0, 0, 16)
+	labelRow.BackgroundTransparency = 1
+	labelRow.Parent = frame
+
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 0, 16)
+	label.Size = UDim2.new(0.6, 0, 1, 0)
 	label.BackgroundTransparency = 1
-	label.Text = labelText .. ": " .. defaultVal
+	label.Text = labelText
 	label.TextColor3 = textDim
-	label.TextSize = 12
+	label.TextSize = 11
 	label.Font = Enum.Font.Gotham
 	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Parent = frame
+	label.Position = UDim2.new(0, 6, 0, 0)
+	label.Parent = labelRow
+
+	local valLabel = Instance.new("TextLabel")
+	valLabel.Size = UDim2.new(0.4, -6, 1, 0)
+	valLabel.Position = UDim2.new(0.6, 0, 0, 0)
+	valLabel.BackgroundTransparency = 1
+	valLabel.Text = tostring(defaultVal)
+	valLabel.TextColor3 = textMain
+	valLabel.TextSize = 11
+	valLabel.Font = Enum.Font.GothamBold
+	valLabel.TextXAlignment = Enum.TextXAlignment.Right
+	valLabel.Parent = labelRow
 
 	local track = Instance.new("Frame")
-	track.Size = UDim2.new(1, 0, 0, 6)
-	track.Position = UDim2.new(0, 0, 0, 26)
+	track.Size = UDim2.new(1, -6, 0, 4)
+	track.Position = UDim2.new(0, 3, 0, 26)
 	track.BackgroundColor3 = fieldBg
 	track.BorderSizePixel = 0
 	track.Parent = frame
@@ -922,17 +939,27 @@ local function makeSlider(parent, y, labelText, minVal, maxVal, defaultVal, onCh
 	fillCorner.Parent = fill
 
 	local thumb = Instance.new("TextButton")
-	thumb.Size = UDim2.new(0, 14, 0, 14)
-	thumb.Position = UDim2.new(0, -7, 0.5, -7)
-	thumb.BackgroundColor3 = Color3.fromRGB(220, 220, 220)
+	thumb.Size = UDim2.new(0, 10, 0, 10)
+	thumb.Position = UDim2.new(0, -5, 0.5, -5)
+	thumb.BackgroundColor3 = WHITE
 	thumb.BorderSizePixel = 0
 	thumb.Text = ""
 	thumb.AutoButtonColor = false
+	thumb.ZIndex = 3
 	thumb.Parent = track
 
 	local thumbCorner = Instance.new("UICorner")
 	thumbCorner.CornerRadius = UDim.new(1, 0)
 	thumbCorner.Parent = thumb
+
+	-- hit zone (larger click area)
+	local hitZone = Instance.new("TextButton")
+	hitZone.Size = UDim2.new(1, 0, 0, 20)
+	hitZone.Position = UDim2.new(0, 0, 0.5, -10)
+	hitZone.BackgroundTransparency = 1
+	hitZone.Text = ""
+	hitZone.ZIndex = 2
+	hitZone.Parent = track
 
 	local dragging = false
 	local current = defaultVal
@@ -942,8 +969,8 @@ local function makeSlider(parent, y, labelText, minVal, maxVal, defaultVal, onCh
 		current = math.floor(value + 0.5)
 		local percent = (current - minVal) / (maxVal - minVal)
 		fill.Size = UDim2.new(percent, 0, 1, 0)
-		thumb.Position = UDim2.new(percent, -7, 0.5, -7)
-		label.Text = labelText .. ": " .. current
+		thumb.Position = UDim2.new(percent, -5, 0.5, -5)
+		valLabel.Text = tostring(current)
 		if onChange then onChange(current) end
 	end
 
@@ -956,6 +983,7 @@ local function makeSlider(parent, y, labelText, minVal, maxVal, defaultVal, onCh
 	end
 
 	thumb.MouseButton1Down:Connect(function() dragging = true end)
+	hitZone.MouseButton1Down:Connect(function() dragging = true; fromMouse() end)
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = false
@@ -966,14 +994,26 @@ local function makeSlider(parent, y, labelText, minVal, maxVal, defaultVal, onCh
 			fromMouse()
 		end
 	end)
-	track.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			fromMouse()
-		end
-	end)
 
 	table.insert(allRows, frame)
 	return frame, fill, function() return current end, update
+end
+
+-- pill toggle visual update helper
+local function setPill(check, knob, state)
+	if state then
+		TweenService:Create(check, TweenInfo.new(0.12), {BackgroundColor3 = accent}):Play()
+		TweenService:Create(knob, TweenInfo.new(0.12), {
+			BackgroundColor3 = WHITE,
+			Position = UDim2.new(1, -15, 0.5, -6)
+		}):Play()
+	else
+		TweenService:Create(check, TweenInfo.new(0.12), {BackgroundColor3 = fieldBg}):Play()
+		TweenService:Create(knob, TweenInfo.new(0.12), {
+			BackgroundColor3 = textDim,
+			Position = UDim2.new(0, 3, 0.5, -6)
+		}):Play()
+	end
 end
 
 searchBox:GetPropertyChangedSignal("Text"):Connect(function()
@@ -1021,7 +1061,7 @@ local currentSpeed = cfg.speed or 32
 local speedKey = Enum.KeyCode[cfg.speedKey] or Enum.KeyCode.V
 local waitingForKey = false
 
-local speedRow, speedCheck, keybindBtn = makeToggleRow(playerPage, 8, "Speed", cfg.speedKey or "V")
+local speedRow, speedCheck, keybindBtn, speedKnob = makeToggleRow(playerPage, 8, "Speed", cfg.speedKey or "V")
 local _, speedFill, _, speedUpdate = makeSlider(playerPage, 48, "Speed", 16, 100, currentSpeed, function(v)
 	currentSpeed = v
 	cfg.speed = v
@@ -1030,7 +1070,7 @@ end)
 
 local function setSpeedState(state)
 	speedEnabled = state
-	speedCheck.BackgroundColor3 = speedEnabled and accent or fieldBg
+	setPill(speedCheck, speedKnob, speedEnabled)
 	toast(speedEnabled and "Speed ON" or "Speed OFF")
 	if not speedEnabled then
 		local character = player.Character
@@ -1064,7 +1104,7 @@ local clickKey = Enum.KeyCode[cfg.clickKey] or Enum.KeyCode.C
 local waitingForClickKey = false
 local clickTimer = 0
 
-local clickRow, clickCheck, clickKeyBtn = makeToggleRow(playerPage, 110, "Rapid Fire", cfg.clickKey or "C")
+local clickRow, clickCheck, clickKeyBtn, clickKnob = makeToggleRow(playerPage, 110, "Rapid Fire", cfg.clickKey or "C")
 local _, clickFill = makeSlider(playerPage, 150, "Clicks per second", 1, 60, clickCPS, function(v)
 	clickCPS = v
 	cfg.clickCPS = v
@@ -1073,7 +1113,7 @@ end)
 
 local function setClickState(state)
 	clickEnabled = state
-	clickCheck.BackgroundColor3 = clickEnabled and accent or fieldBg
+	setPill(clickCheck, clickKnob, clickEnabled)
 	toast(clickEnabled and "Rapid Fire ON" or "Rapid Fire OFF")
 end
 clickCheck.MouseButton1Click:Connect(function() setClickState(not clickEnabled) end)
@@ -1112,7 +1152,7 @@ local waitingForFlyKey = false
 local flySpeed = cfg.flySpeed or 50
 local flyBodyVel, flyBodyGyro
 
-local flyRow, flyCheck, flyKeyBtn = makeToggleRow(playerPage, 212, "Fly", cfg.flyKey or "F")
+local flyRow, flyCheck, flyKeyBtn, flyKnob = makeToggleRow(playerPage, 212, "Fly", cfg.flyKey or "F")
 local _, flyFill = makeSlider(playerPage, 252, "Fly Speed", 10, 200, flySpeed, function(v)
 	flySpeed = v
 	cfg.flySpeed = v
@@ -1148,7 +1188,7 @@ end
 
 local function setFlyState(state)
 	flyEnabled = state
-	flyCheck.BackgroundColor3 = flyEnabled and accent or fieldBg
+	setPill(flyCheck, flyKnob, flyEnabled)
 	toast(flyEnabled and "Fly ON" or "Fly OFF")
 	if flyEnabled then enableFly() else disableFly() end
 end
@@ -1230,7 +1270,7 @@ local function updateFOVCircle()
 	fovStroke.Color = accent
 end
 
-local lockRow, lockCheck, lockKeyBtn = makeToggleRow(playerPage, 314, "Lock", cfg.lockKey or "E")
+local lockRow, lockCheck, lockKeyBtn, lockKnob = makeToggleRow(playerPage, 314, "Lock", cfg.lockKey or "E")
 local _, lockFill = makeSlider(playerPage, 354, "FOV", 20, 300, lockFOV, function(v)
 	lockFOV = v
 	cfg.lockFOV = v
@@ -1238,22 +1278,22 @@ local _, lockFill = makeSlider(playerPage, 354, "FOV", 20, 300, lockFOV, functio
 	updateFOVCircle()
 end)
 
-local silentRow, silentCheck = makeToggleRow(playerPage, 410, "Silent Aim", nil)
-if silentAim then silentCheck.BackgroundColor3 = accent end
+local silentRow, silentCheck, _, silentKnob = makeToggleRow(playerPage, 410, "Silent Aim", nil)
+if silentAim then setPill(silentCheck, silentKnob, true) end
 
-local fovToggleRow, fovToggleCheck = makeToggleRow(playerPage, 450, "Show FOV", nil)
-if showFOV then fovToggleCheck.BackgroundColor3 = accent end
+local fovToggleRow, fovToggleCheck, _, fovToggleKnob = makeToggleRow(playerPage, 450, "Show FOV", nil)
+if showFOV then setPill(fovToggleCheck, fovToggleKnob, true) end
 
-local fovPosRow, fovPosCheck = makeToggleRow(playerPage, 490, "FOV on Mouse", nil)
-if fovOnMouse then fovPosCheck.BackgroundColor3 = accent end
+local fovPosRow, fovPosCheck, _, fovPosKnob = makeToggleRow(playerPage, 490, "FOV on Mouse", nil)
+if fovOnMouse then setPill(fovPosCheck, fovPosKnob, true) end
 
 -- ========== INFINITE RANGE TOGGLE ==========
-local infiniteRangeRow, infiniteRangeCheck = makeToggleRow(playerPage, 530, "Infinite Range", nil)
-if infiniteRange then infiniteRangeCheck.BackgroundColor3 = accent end
+local infiniteRangeRow, infiniteRangeCheck, _, infiniteRangeKnob = makeToggleRow(playerPage, 530, "Infinite Range", nil)
+if infiniteRange then setPill(infiniteRangeCheck, infiniteRangeKnob, true) end
 
 -- ========== WALLBANG TOGGLE ==========
-local wallbangRow, wallbangCheck = makeToggleRow(playerPage, 570, "Wallbang", nil)
-if wallbang then wallbangCheck.BackgroundColor3 = accent end
+local wallbangRow, wallbangCheck, _, wallbangKnob = makeToggleRow(playerPage, 570, "Wallbang", nil)
+if wallbang then setPill(wallbangCheck, wallbangKnob, true) end
 
 -- bump player page canvas (esp rows removed from here)
 playerPage.CanvasSize = UDim2.new(0, 0, 0, 614)
@@ -1262,11 +1302,11 @@ playerPage.CanvasSize = UDim2.new(0, 0, 0, 614)
 local espPage = pages["ESP"]
 espPage.CanvasSize = UDim2.new(0, 0, 0, 320)
 
-local espRow,          espCheck          = makeToggleRow(espPage,  8,  "ESP",           nil)
-local espBoxRow,       espBoxCheck       = makeToggleRow(espPage,  48, "Boxes",         nil)
-local espNameRow,      espNameCheck      = makeToggleRow(espPage,  88, "Names",         nil)
-local espHealthRow,    espHealthCheck    = makeToggleRow(espPage,  128, "Health Bar",   nil)
-local espDistRow,      espDistCheck      = makeToggleRow(espPage,  168, "Distance",     nil)
+local espRow,          espCheck,  _, espKnob       = makeToggleRow(espPage,  8,  "ESP",           nil)
+local espBoxRow,       espBoxCheck, _, espBoxKnob   = makeToggleRow(espPage,  48, "Boxes",         nil)
+local espNameRow,      espNameCheck, _, espNameKnob = makeToggleRow(espPage,  88, "Names",         nil)
+local espHealthRow,    espHealthCheck, _, espHealthKnob = makeToggleRow(espPage, 128, "Health Bar", nil)
+local espDistRow,      espDistCheck, _, espDistKnob = makeToggleRow(espPage,  168, "Distance",     nil)
 local _, _espDistFill = makeSlider(espPage, 210, "Max Distance (m)", 50, 1500, espMaxDist, function(v)
 	espMaxDist = v
 	cfg.espMaxDist = v
@@ -1274,17 +1314,17 @@ local _, _espDistFill = makeSlider(espPage, 210, "Max Distance (m)", 50, 1500, e
 end)
 
 -- set initial check states
-if espEnabled  then espCheck.BackgroundColor3       = accent end
-if espBoxes    then espBoxCheck.BackgroundColor3    = accent end
-if espNames    then espNameCheck.BackgroundColor3   = accent end
-if espHealth   then espHealthCheck.BackgroundColor3 = accent end
-if espDistance then espDistCheck.BackgroundColor3   = accent end
+if espEnabled  then setPill(espCheck,       espKnob,       true) end
+if espBoxes    then setPill(espBoxCheck,    espBoxKnob,    true) end
+if espNames    then setPill(espNameCheck,   espNameKnob,   true) end
+if espHealth   then setPill(espHealthCheck, espHealthKnob, true) end
+if espDistance then setPill(espDistCheck,   espDistKnob,   true) end
 
 infiniteRangeCheck.MouseButton1Click:Connect(function()
 	infiniteRange = not infiniteRange
 	cfg.infiniteRange = infiniteRange
 	saveConfig(cfg)
-	infiniteRangeCheck.BackgroundColor3 = infiniteRange and accent or fieldBg
+	setPill(infiniteRangeCheck, infiniteRangeKnob, infiniteRange)
 	toast(infiniteRange and "Infinite Range ON" or "Infinite Range OFF")
 end)
 
@@ -1292,7 +1332,7 @@ wallbangCheck.MouseButton1Click:Connect(function()
 	wallbang = not wallbang
 	cfg.wallbang = wallbang
 	saveConfig(cfg)
-	wallbangCheck.BackgroundColor3 = wallbang and accent or fieldBg
+	setPill(wallbangCheck, wallbangKnob, wallbang)
 	toast(wallbang and "Wallbang ON" or "Wallbang OFF")
 end)
 
@@ -1300,7 +1340,7 @@ espCheck.MouseButton1Click:Connect(function()
 	espEnabled = not espEnabled
 	cfg.esp = espEnabled
 	saveConfig(cfg)
-	espCheck.BackgroundColor3 = espEnabled and accent or fieldBg
+	setPill(espCheck, espKnob, espEnabled)
 	toast(espEnabled and "ESP ON" or "ESP OFF")
 	refreshAllESP()
 end)
@@ -1309,33 +1349,33 @@ espBoxCheck.MouseButton1Click:Connect(function()
 	espBoxes = not espBoxes
 	cfg.espBoxes = espBoxes
 	saveConfig(cfg)
-	espBoxCheck.BackgroundColor3 = espBoxes and accent or fieldBg
+	setPill(espBoxCheck, espBoxKnob, espBoxes)
 end)
 
 espNameCheck.MouseButton1Click:Connect(function()
 	espNames = not espNames
 	cfg.espNames = espNames
 	saveConfig(cfg)
-	espNameCheck.BackgroundColor3 = espNames and accent or fieldBg
+	setPill(espNameCheck, espNameKnob, espNames)
 end)
 
 espHealthCheck.MouseButton1Click:Connect(function()
 	espHealth = not espHealth
 	cfg.espHealth = espHealth
 	saveConfig(cfg)
-	espHealthCheck.BackgroundColor3 = espHealth and accent or fieldBg
+	setPill(espHealthCheck, espHealthKnob, espHealth)
 end)
 
 espDistCheck.MouseButton1Click:Connect(function()
 	espDistance = not espDistance
 	cfg.espDistance = espDistance
 	saveConfig(cfg)
-	espDistCheck.BackgroundColor3 = espDistance and accent or fieldBg
+	setPill(espDistCheck, espDistKnob, espDistance)
 end)
 
 local function setLockState(state)
 	lockEnabled = state
-	lockCheck.BackgroundColor3 = lockEnabled and accent or fieldBg
+	setPill(lockCheck, lockKnob, lockEnabled)
 	toast(lockEnabled and "Lock ON" or "Lock OFF")
 	if not lockEnabled then
 		currentTarget = nil
@@ -1354,7 +1394,7 @@ silentCheck.MouseButton1Click:Connect(function()
 	silentAim = not silentAim
 	cfg.silentAim = silentAim
 	saveConfig(cfg)
-	silentCheck.BackgroundColor3 = silentAim and accent or fieldBg
+	setPill(silentCheck, silentKnob, silentAim)
 	toast(silentAim and "Silent Aim ON" or "Silent Aim OFF")
 end)
 
@@ -1362,7 +1402,7 @@ fovToggleCheck.MouseButton1Click:Connect(function()
 	showFOV = not showFOV
 	cfg.showFOV = showFOV
 	saveConfig(cfg)
-	fovToggleCheck.BackgroundColor3 = showFOV and accent or fieldBg
+	setPill(fovToggleCheck, fovToggleKnob, showFOV)
 	updateFOVCircle()
 end)
 
@@ -1370,7 +1410,7 @@ fovPosCheck.MouseButton1Click:Connect(function()
 	fovOnMouse = not fovOnMouse
 	cfg.fovOnMouse = fovOnMouse
 	saveConfig(cfg)
-	fovPosCheck.BackgroundColor3 = fovOnMouse and accent or fieldBg
+	setPill(fovPosCheck, fovPosKnob, fovOnMouse)
 	lockedOn = false
 	currentTarget = nil
 end)
@@ -1495,7 +1535,7 @@ local function applyProfile(name)
 	cfg.silentAim = p.silentAim
 	saveConfig(cfg)
 	speedUpdate(p.speed)
-	silentCheck.BackgroundColor3 = silentAim and accent or fieldBg
+	setPill(silentCheck, silentKnob, silentAim)
 	updateFOVCircle()
 	toast("Profile: " .. name)
 end
@@ -1508,7 +1548,7 @@ local camLockKey = Enum.KeyCode[cfg.camLockKey] or Enum.KeyCode.L
 local waitingForCamLockKey = false
 local lockedCFrame = nil
 
-local camLockRow, camLockCheck, camLockKeyBtn = makeToggleRow(settingsPage, 8, "Cam Lock", cfg.camLockKey or "L")
+local camLockRow, camLockCheck, camLockKeyBtn, camLockKnob = makeToggleRow(settingsPage, 8, "Cam Lock", cfg.camLockKey or "L")
 
 local camLockHint = Instance.new("TextLabel")
 camLockHint.Size = UDim2.new(1, -10, 0, 18)
@@ -1523,7 +1563,7 @@ camLockHint.Parent = settingsPage
 
 local function setCamLockState(state)
 	camLockEnabled = state
-	camLockCheck.BackgroundColor3 = camLockEnabled and accent or fieldBg
+	setPill(camLockCheck, camLockKnob, camLockEnabled)
 	toast(camLockEnabled and "Cam Lock ON" or "Cam Lock OFF")
 	if camLockEnabled then
 		lockedCFrame = Workspace.CurrentCamera.CFrame
@@ -1587,29 +1627,30 @@ local function applyAccent(color)
 	accent = color
 	cfg.accentR, cfg.accentG, cfg.accentB = math.floor(color.R * 255), math.floor(color.G * 255), math.floor(color.B * 255)
 	saveConfig(cfg)
-	title.TextColor3 = color
-	stroke.Color = color
+	mainStroke.Color = borderCol  -- keep border subtle regardless of accent
 	fovStroke.Color = color
 	speedFill.BackgroundColor3 = color
 	clickFill.BackgroundColor3 = color
 	flyFill.BackgroundColor3 = color
 	lockFill.BackgroundColor3 = color
-	if speedEnabled then speedCheck.BackgroundColor3 = color end
-	if clickEnabled then clickCheck.BackgroundColor3 = color end
-	if flyEnabled then flyCheck.BackgroundColor3 = color end
-	if lockEnabled then lockCheck.BackgroundColor3 = color end
-	if showFOV then fovToggleCheck.BackgroundColor3 = color end
-	if fovOnMouse then fovPosCheck.BackgroundColor3 = color end
-	if silentAim then silentCheck.BackgroundColor3 = color end
-	if camLockEnabled then camLockCheck.BackgroundColor3 = color end
-	if infiniteRange then infiniteRangeCheck.BackgroundColor3 = color end
-	if wallbang      then wallbangCheck.BackgroundColor3      = color end
-	if espEnabled    then espCheck.BackgroundColor3           = color end
-	if espBoxes      then espBoxCheck.BackgroundColor3        = color end
-	if espNames      then espNameCheck.BackgroundColor3       = color end
-	if espHealth     then espHealthCheck.BackgroundColor3     = color end
-	if espDistance   then espDistCheck.BackgroundColor3       = color end
-	if catButtons[currentPage] then catButtons[currentPage].BackgroundColor3 = color end
+	-- re-tint active pills to new accent
+	if speedEnabled then setPill(speedCheck, speedKnob, true) end
+	if clickEnabled then setPill(clickCheck, clickKnob, true) end
+	if flyEnabled   then setPill(flyCheck, flyKnob, true) end
+	if lockEnabled  then setPill(lockCheck, lockKnob, true) end
+	if showFOV      then setPill(fovToggleCheck, fovToggleKnob, true) end
+	if fovOnMouse   then setPill(fovPosCheck, fovPosKnob, true) end
+	if silentAim    then setPill(silentCheck, silentKnob, true) end
+	if camLockEnabled then setPill(camLockCheck, camLockKnob, true) end
+	if infiniteRange  then setPill(infiniteRangeCheck, infiniteRangeKnob, true) end
+	if wallbang       then setPill(wallbangCheck, wallbangKnob, true) end
+	if espEnabled     then setPill(espCheck, espKnob, true) end
+	if espBoxes       then setPill(espBoxCheck, espBoxKnob, true) end
+	if espNames       then setPill(espNameCheck, espNameKnob, true) end
+	if espHealth      then setPill(espHealthCheck, espHealthKnob, true) end
+	if espDistance    then setPill(espDistCheck, espDistKnob, true) end
+	-- update sidebar indicator
+	for _, ind in pairs(catIndicators) do ind.BackgroundColor3 = color end
 end
 
 local function applyBackground(color)
@@ -1617,15 +1658,10 @@ local function applyBackground(color)
 	cfg.bgR, cfg.bgG, cfg.bgB = math.floor(color.R * 255), math.floor(color.G * 255), math.floor(color.B * 255)
 	saveConfig(cfg)
 	main.BackgroundColor3 = color
-	sideBg = color:Lerp(BLACK, 0.25)
-	sidebar.BackgroundColor3 = sideBg
-	for name, btn in pairs(catButtons) do
-		if name ~= currentPage then btn.BackgroundColor3 = sideBg end
-	end
 end
 
 accent = Color3.fromRGB(cfg.accentR or 220, cfg.accentG or 50, cfg.accentB or 50)
-bgColor = Color3.fromRGB(cfg.bgR or 18, cfg.bgG or 18, cfg.bgB or 22)
+bgColor = Color3.fromRGB(cfg.bgR or 10, cfg.bgG or 10, cfg.bgB or 13)
 main.BackgroundColor3 = bgColor
 applyAccent(accent)
 
